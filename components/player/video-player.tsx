@@ -22,6 +22,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatDuration, isCompleted } from "@/lib/utils";
+import { getTvKey } from "@/lib/tv-input";
 
 interface VideoPlayerProps {
   videoUrl: string;
@@ -40,6 +41,7 @@ interface VideoPlayerProps {
     is_verified?: boolean;
   };
   savedPositionSeconds?: number;
+  resumePositionReady?: boolean;
   durationSeconds?: number;
   onProgressUpdate: (position: number, duration: number, completed: boolean) => void;
   onNext?: () => void;
@@ -53,6 +55,7 @@ export function VideoPlayer({
   episode,
   markers,
   savedPositionSeconds = 0,
+  resumePositionReady = true,
   durationSeconds,
   onProgressUpdate,
   onNext,
@@ -110,7 +113,7 @@ export function VideoPlayer({
   // Resume from saved position when metadata loads.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || hasResumedRef.current) return;
+    if (!video || hasResumedRef.current || !resumePositionReady) return;
     const handleLoaded = () => {
       const saved = savedPositionSeconds > 0 ? savedPositionSeconds : 0;
       if (saved > 0 && saved < (duration || video.duration)) {
@@ -120,9 +123,13 @@ export function VideoPlayer({
       hasResumedRef.current = true;
       setResuming(false);
     };
+    if (video.readyState >= 1) {
+      handleLoaded();
+      return;
+    }
     video.addEventListener("loadedmetadata", handleLoaded);
     return () => video.removeEventListener("loadedmetadata", handleLoaded);
-  }, [savedPositionSeconds, duration]);
+  }, [savedPositionSeconds, duration, resumePositionReady]);
 
   // Detect skip button visibility based on current time.
   useEffect(() => {
@@ -338,7 +345,7 @@ export function VideoPlayer({
   return (
     <div
       ref={containerRef}
-      className="relative w-full bg-black aspect-video rounded-2xl overflow-hidden group"
+      className="tv-aspect-video relative w-full bg-black aspect-video rounded-2xl overflow-hidden group"
       dir="ltr"
     >
       <video
@@ -358,14 +365,15 @@ export function VideoPlayer({
         onLoadedData={() => setPlaybackError("")}
         onClick={togglePlay}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
+          const key = getTvKey(event.key, event.keyCode);
+          if (key === "Enter" || key === " ") {
             event.preventDefault();
             togglePlay();
-          } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+          } else if (key === "ArrowRight" || key === "ArrowLeft") {
             event.preventDefault();
             const video = videoRef.current;
             if (video) {
-              const direction = event.key === "ArrowRight" ? 1 : -1;
+              const direction = key === "ArrowRight" ? 1 : -1;
               video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + 10 * direction));
             }
           }
@@ -431,40 +439,48 @@ export function VideoPlayer({
             </span>
           </div>
           {/* Controls row */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={handlePrevious}
                 disabled={!onPrevious}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 disabled:opacity-30"
+                className="flex h-12 min-w-12 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/35 bg-white/10 px-3 text-white hover:bg-white/20 disabled:opacity-60"
                 aria-label="الحلقة السابقة"
               >
                 <ChevronLeft size={20} />
+                <span className="text-sm font-semibold">السابق</span>
               </button>
               <button
                 onClick={togglePlay}
-                className="flex h-14 w-14 items-center justify-center rounded-full bg-hsn-red text-white hover:bg-hsn-red-hover"
+                className="flex h-14 min-w-14 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-red-300 bg-hsn-red px-4 font-bold text-white hover:bg-hsn-red-hover"
                 aria-label={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
               >
                 {isPlaying ? <Pause size={22} /> : <Play size={22} />}
+                <span className="text-sm font-semibold">
+                  {isPlaying ? "إيقاف" : "تشغيل"}
+                </span>
               </button>
               <button
                 onClick={handleNext}
                 disabled={!onNext}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 disabled:opacity-30"
+                className="flex h-12 min-w-12 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/35 bg-white/10 px-3 text-white hover:bg-white/20 disabled:opacity-60"
                 aria-label="الحلقة التالية"
               >
                 <ChevronRight size={20} />
+                <span className="text-sm font-semibold">التالي</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={toggleMute}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
-                aria-label="كتم الصوت"
+                className="flex h-12 min-w-12 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/35 bg-white/10 px-3 text-white hover:bg-white/20"
+                aria-label={isMuted ? "تشغيل الصوت" : "كتم الصوت"}
               >
                 {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                <span className="text-sm font-semibold">
+                  {isMuted ? "الصوت" : "كتم"}
+                </span>
               </button>
               <input
                 type="range"
@@ -477,26 +493,31 @@ export function VideoPlayer({
               />
               <button
                 onClick={() => setPlaybackRate((r) => (r === 2 ? 1 : r + 0.5))}
-                className="flex h-12 min-w-12 items-center justify-center rounded-full bg-white/10 px-2 text-xs text-white hover:bg-white/20"
+                className="flex h-12 min-w-12 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-white/35 bg-white/10 px-3 text-sm text-white hover:bg-white/20"
                 aria-label="سرعة التشغيل"
               >
                 {playbackRate}×
+                <span>السرعة</span>
               </button>
               {subtitles.length > 0 && (
                 <button
                   onClick={() => setSubtitle(subtitleTrack ? null : subtitles[0].label)}
-                  className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-xs text-white hover:bg-white/20"
+                  className="flex h-12 min-w-12 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/35 bg-white/10 px-3 text-sm text-white hover:bg-white/20"
                   aria-label="الترجمات"
                 >
                   <RotateCcw size={16} />
+                  <span>الترجمة</span>
                 </button>
               )}
               <button
                 onClick={toggleFullscreen}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
-                aria-label="شاشة كاملة"
+                className="flex h-12 min-w-12 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/35 bg-white/10 px-3 text-white hover:bg-white/20"
+                aria-label={isFullscreen ? "استعادة الشاشة" : "شاشة كاملة"}
               >
                 {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+                <span className="text-sm font-semibold">
+                  {isFullscreen ? "استعادة" : "ملء الشاشة"}
+                </span>
               </button>
             </div>
           </div>

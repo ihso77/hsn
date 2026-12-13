@@ -1,21 +1,13 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-@theme {
+:root {
   --color-background: #070a0f;
   --color-foreground: #f5f3ed;
-
   --color-hsn-black: #070a0f;
-  --color-hsn-charcoal: #0c1118;
-  --color-hsn-surface: #111923;
-  --color-hsn-surface-hover: #182430;
-  --color-hsn-red: #c9343d;
-  --color-hsn-red-hover: #e14a51;
-  --color-hsn-red-dim: rgba(201, 52, 61, 0.16);
-  --color-hsn-gray: #8e9ba4;
-  --color-hsn-border: #24313d;
-  --color-hsn-text-dim: #aab4bb;
-  --color-hsn-amber: #d7ad72;
-
+  --font-sans: "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --gradient-hero: linear-gradient(
     to bottom,
     rgba(7, 10, 15, 0.08) 0%,
@@ -33,9 +25,6 @@
     rgba(255, 255, 255, 0.06) 0%,
     rgba(255, 255, 255, 0.02) 100%
   );
-
-  --font-sans: "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 html {
